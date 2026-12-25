@@ -35,7 +35,10 @@ public class User {
 
     private LocalDateTime createdAt;
 
+    // Codul 2FA nu se trimite niciodata in raspunsuri
+    @JsonIgnore
     private String twoFactorCode;
+    @JsonIgnore
     private LocalDateTime twoFactorExpiry;
 
     // Smart savings: multiplul de rotunjire (1, 5 sau 10 lei); null = dezactivat.

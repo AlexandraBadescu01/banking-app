@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Comparator;
 import java.util.Optional;
 import java.util.Set;
 
@@ -45,7 +44,7 @@ public class SmartSavingsService {
         }
 
         User user = findUser(email);
-        if (findSavingsAccount(user).isEmpty()) {
+        if (accountRepository.findSavingsAccountId(email).isEmpty()) {
             throw new RuntimeException("Nu exista un cont de economii! Creati mai intai un cont SAVINGS.");
         }
 
@@ -61,13 +60,21 @@ public class SmartSavingsService {
         userRepository.save(user);
     }
 
+    /** Contul de economii in care merge rotunjirea; gol daca este dezactivata sau contul lipseste. */
+    public Optional<Long> findRoundUpAccountId(String email) {
+        return userRepository.findByEmail(email)
+                .filter(user -> user.getRoundUpMultiple() != null)
+                .flatMap(user -> accountRepository.findSavingsAccountId(email));
+    }
+
     /**
      * Muta diferenta pana la urmatorul multiplu din contul sursa in contul de economii.
      * Se apeleaza dupa ce suma transferului a fost scazuta din contul sursa, obligatoriu
-     * in tranzactia DB a transferului. Cand rotunjirea nu se poate aplica, nu face nimic.
+     * in tranzactia DB a transferului si cu toate conturile deja blocate. Cand rotunjirea nu se poate aplica, nu face nimic.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void applyRoundUp(Account fromAccount, Account toAccount, BigDecimal amount) {
+    public void applyRoundUp(Account fromAccount, Account toAccount,
+                             Account savingsAccount, BigDecimal amount) {
         User user = fromAccount.getUser();
         Integer multiple = user.getRoundUpMultiple();
         if (multiple == null) {
@@ -86,11 +93,6 @@ public class SmartSavingsService {
 
         BigDecimal difference = roundUpDifference(amount, multiple);
         if (difference.signum() == 0 || fromAccount.getBalance().compareTo(difference) < 0) {
-            return;
-        }
-
-        Account savingsAccount = findSavingsAccount(user).orElse(null);
-        if (savingsAccount == null) {
             return;
         }
 
@@ -120,12 +122,5 @@ public class SmartSavingsService {
     private User findUser(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Userul nu a fost gasit!"));
-    }
-
-    // Daca userul are mai multe conturi de economii, il folosim mereu pe cel mai vechi
-    private Optional<Account> findSavingsAccount(User user) {
-        return accountRepository.findByUser(user).stream()
-                .filter(a -> a.getType() == Account.AccountType.SAVINGS)
-                .min(Comparator.comparing(Account::getId));
     }
 }

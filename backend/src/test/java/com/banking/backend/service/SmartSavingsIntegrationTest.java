@@ -177,7 +177,7 @@ class SmartSavingsIntegrationTest {
 
     @Test
     void roundUpCannotRunOutsideATransaction() {
-        assertThatThrownBy(() -> smartSavingsService.applyRoundUp(current, external, BigDecimal.ONE))
+        assertThatThrownBy(() -> smartSavingsService.applyRoundUp(current, external, savings, BigDecimal.ONE))
                 .isInstanceOf(IllegalTransactionStateException.class);
     }
 

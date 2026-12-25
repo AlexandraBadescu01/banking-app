@@ -17,8 +17,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,14 +42,18 @@ class TransactionServiceTest {
     private User ana;
     private Account source;
     private Account destination;
+    private Account savings;
 
     @BeforeEach
     void setUp() {
         ana = user(1L, EMAIL);
         source = account(10L, ana, "100.00");
         destination = account(20L, user(2L, "dan@example.com"), "5.50");
-        lenient().when(accountRepository.findById(10L)).thenReturn(Optional.of(source));
-        lenient().when(accountRepository.findById(20L)).thenReturn(Optional.of(destination));
+        savings = account(30L, ana, "0.00");
+        lenient().when(accountRepository.findAllForUpdate(any())).thenAnswer(i -> {
+            Collection<Long> ids = i.getArgument(0);
+            return Stream.of(source, destination, savings).filter(a -> ids.contains(a.getId())).toList();
+        });
         lenient().when(transactionRepository.save(any())).thenAnswer(i -> i.getArgument(0));
     }
 
@@ -65,7 +72,17 @@ class TransactionServiceTest {
         assertThat(result.getType()).isEqualTo(Transaction.TransactionType.TRANSFER);
         assertThat(result.getDescription()).isEqualTo("chirie");
         assertThat(result.getStatus()).isEqualTo("COMPLETED");
-        verify(smartSavingsService).applyRoundUp(source, destination, new BigDecimal("30.25"));
+        verify(smartSavingsService, never()).applyRoundUp(any(), any(), any(), any());
+    }
+
+    @Test
+    void locksSavingsTogetherWithTransferAccountsWhenRoundUpIsEnabled() {
+        when(smartSavingsService.findRoundUpAccountId(EMAIL)).thenReturn(Optional.of(30L));
+
+        transactionService.transfer(EMAIL, 10L, 20L, new BigDecimal("30.25"), "");
+
+        verify(accountRepository).findAllForUpdate(Set.of(10L, 20L, 30L));
+        verify(smartSavingsService).applyRoundUp(source, destination, savings, new BigDecimal("30.25"));
     }
 
     @Test
@@ -80,6 +97,19 @@ class TransactionServiceTest {
     @ValueSource(strings = {"0", "-1.00"})
     void rejectsMissingOrNonPositiveAmount(BigDecimal amount) {
         assertRejected(10L, 20L, amount, "mai mare decat 0");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"10.005", "0.001", "1e-3"})
+    void rejectsAmountsWithMoreThanTwoDecimals(BigDecimal amount) {
+        assertRejected(10L, 20L, amount, "2 zecimale");
+    }
+
+    @Test
+    void acceptsTrailingZerosAfterTwoDecimals() {
+        transactionService.transfer(EMAIL, 10L, 20L, new BigDecimal("10.5000"), "");
+
+        assertThat(source.getBalance()).isEqualByComparingTo("89.50");
     }
 
     @Test
@@ -136,7 +166,8 @@ class TransactionServiceTest {
         assertThat(source.getBalance()).isEqualByComparingTo("100.00");
         assertThat(destination.getBalance()).isEqualByComparingTo("5.50");
         verify(accountRepository, never()).save(any());
-        verifyNoInteractions(transactionRepository, smartSavingsService);
+        verifyNoInteractions(transactionRepository);
+        verify(smartSavingsService, never()).applyRoundUp(any(), any(), any(), any());
     }
 
     private static User user(Long id, String email) {

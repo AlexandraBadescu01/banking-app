@@ -14,6 +14,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class DepositService {
@@ -32,9 +33,7 @@ public class DepositService {
 
     @Transactional
     public Deposit createDeposit(String email, String typeName, BigDecimal amount) {
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Suma trebuie sa fie mai mare decat 0!");
-        }
+        AmountValidator.requireValid(amount);
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Userul nu a fost gasit!"));
@@ -47,9 +46,8 @@ public class DepositService {
         }
 
         // Gasim contul de economii al userului
-        Account savingsAccount = accountRepository.findByUser(user).stream()
-                .filter(a -> a.getType() == Account.AccountType.SAVINGS)
-                .findFirst()
+        Account savingsAccount = accountRepository.findSavingsAccountId(email)
+                .flatMap(this::lockAccount)
                 .orElseThrow(() -> new RuntimeException("Nu exista un cont de economii! Creati mai intai un cont SAVINGS."));
 
         if (savingsAccount.getBalance().compareTo(amount) < 0) {
@@ -84,7 +82,7 @@ public class DepositService {
 
     @Transactional
     public Deposit closeDeposit(Long id, String email) {
-        Deposit deposit = depositRepository.findById(id)
+        Deposit deposit = depositRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new RuntimeException("Depozitul nu a fost gasit!"));
 
         if (!deposit.getUser().getEmail().equals(email)) {
@@ -109,7 +107,8 @@ public class DepositService {
         BigDecimal totalReturn = deposit.getAmount().add(interest);
 
         // Adaugam suma + dobanda inapoi in contul de economii
-        Account account = deposit.getAccount();
+        Account account = lockAccount(deposit.getAccount().getId())
+                .orElseThrow(() -> new RuntimeException("Contul nu a fost gasit!"));
         account.setBalance(account.getBalance().add(totalReturn));
         accountRepository.save(account);
 
@@ -119,6 +118,10 @@ public class DepositService {
     }
 
     // ── Helpers ─────────────────────────────────────────────────
+
+    private Optional<Account> lockAccount(Long id) {
+        return accountRepository.findAllForUpdate(List.of(id)).stream().findFirst();
+    }
 
     private double interestRateFor(Deposit.DepositType type) {
         return switch (type) {
