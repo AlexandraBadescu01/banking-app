@@ -18,13 +18,16 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final SmartSavingsService smartSavingsService;
 
     public TransactionService(TransactionRepository transactionRepository,
                               AccountRepository accountRepository,
-                              UserRepository userRepository) {
+                              UserRepository userRepository,
+                              SmartSavingsService smartSavingsService) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
+        this.smartSavingsService = smartSavingsService;
     }
 
     @Transactional
@@ -67,7 +70,12 @@ public class TransactionService {
         transaction.setDescription(description);
         transaction.setStatus("COMPLETED");
 
-        return transactionRepository.save(transaction);
+        Transaction saved = transactionRepository.save(transaction);
+
+        // Rotunjirea ruleaza in aceeasi tranzactie DB cu transferul
+        smartSavingsService.applyRoundUp(fromAccount, toAccount, amount);
+
+        return saved;
     }
 
     public List<Transaction> getHistory(String email) {

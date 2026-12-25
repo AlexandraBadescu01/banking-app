@@ -38,6 +38,11 @@ public class User {
     private String twoFactorCode;
     private LocalDateTime twoFactorExpiry;
 
+    // Smart savings: multiplul de rotunjire (1, 5 sau 10 lei); null = dezactivat.
+    // Coloana ramane nullable ca ddl-auto=update sa o poata adauga peste userii existenti.
+    @JsonIgnore
+    private Integer roundUpMultiple;
+
     @PrePersist
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
@@ -76,4 +81,7 @@ public class User {
 
     public LocalDateTime getTwoFactorExpiry() { return twoFactorExpiry; }
     public void setTwoFactorExpiry(LocalDateTime twoFactorExpiry) { this.twoFactorExpiry = twoFactorExpiry; }
+
+    public Integer getRoundUpMultiple() { return roundUpMultiple; }
+    public void setRoundUpMultiple(Integer roundUpMultiple) { this.roundUpMultiple = roundUpMultiple; }
 }
