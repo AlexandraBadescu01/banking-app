@@ -10,7 +10,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class TransactionService {
@@ -18,27 +23,41 @@ public class TransactionService {
     private final TransactionRepository transactionRepository;
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
+    private final SmartSavingsService smartSavingsService;
 
     public TransactionService(TransactionRepository transactionRepository,
                               AccountRepository accountRepository,
-                              UserRepository userRepository) {
+                              UserRepository userRepository,
+                              SmartSavingsService smartSavingsService) {
         this.transactionRepository = transactionRepository;
         this.accountRepository = accountRepository;
         this.userRepository = userRepository;
+        this.smartSavingsService = smartSavingsService;
     }
 
     @Transactional
     public Transaction transfer(String email, Long fromAccountId, Long toAccountId,
                                 BigDecimal amount, String description) {
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Suma trebuie sa fie mai mare decat 0!");
+        AmountValidator.requireValid(amount);
+
+        // Blocam de la inceput toate conturile al caror sold se poate schimba
+        Long savingsAccountId = smartSavingsService.findRoundUpAccountId(email).orElse(null);
+        Set<Long> ids = new HashSet<>(List.of(fromAccountId, toAccountId));
+        if (savingsAccountId != null) {
+            ids.add(savingsAccountId);
+        }
+        Map<Long, Account> accounts = accountRepository.findAllForUpdate(ids).stream()
+                .collect(Collectors.toMap(Account::getId, Function.identity()));
+
+        Account fromAccount = accounts.get(fromAccountId);
+        if (fromAccount == null) {
+            throw new RuntimeException("Contul sursa nu a fost gasit!");
         }
 
-        Account fromAccount = accountRepository.findById(fromAccountId)
-                .orElseThrow(() -> new RuntimeException("Contul sursa nu a fost gasit!"));
-
-        Account toAccount = accountRepository.findById(toAccountId)
-                .orElseThrow(() -> new RuntimeException("Contul destinatie nu a fost gasit!"));
+        Account toAccount = accounts.get(toAccountId);
+        if (toAccount == null) {
+            throw new RuntimeException("Contul destinatie nu a fost gasit!");
+        }
 
         // Verifica ca userul logat detine contul sursa
         if (!fromAccount.getUser().getEmail().equals(email)) {
@@ -67,7 +86,15 @@ public class TransactionService {
         transaction.setDescription(description);
         transaction.setStatus("COMPLETED");
 
-        return transactionRepository.save(transaction);
+        Transaction saved = transactionRepository.save(transaction);
+
+        // Rotunjirea ruleaza in aceeasi tranzactie DB cu transferul
+        if (savingsAccountId != null) {
+            smartSavingsService.applyRoundUp(
+                fromAccount, toAccount, accounts.get(savingsAccountId), amount);
+        }
+
+        return saved;
     }
 
     public List<Transaction> getHistory(String email) {

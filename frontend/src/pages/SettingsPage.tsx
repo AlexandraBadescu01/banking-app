@@ -19,6 +19,8 @@ interface Profile {
 
 const API = 'http://localhost:8080'
 
+const ROUND_UP_MULTIPLES = [1, 5, 10]
+
 const NAV_ITEMS = [
   { id: 'dashboard',     label: 'Dashboard',  icon: HomeIcon },
   { id: 'accounts',     label: 'Conturi',     icon: WalletIcon },
@@ -91,6 +93,13 @@ export default function SettingsPage({ user, onLogout, onNavigate }: SettingsPag
   // ── Preferences state ─────────────────────────────────────────
   const [emailNotif, setEmailNotif] = useState(true)
 
+  // ── Smart savings state ───────────────────────────────────────
+  const [roundUpEnabled,  setRoundUpEnabled]  = useState(false)
+  const [roundUpMultiple, setRoundUpMultiple] = useState(1)
+  const [roundUpReady,    setRoundUpReady]    = useState(false)
+  const [roundUpSaving,   setRoundUpSaving]   = useState(false)
+  const [roundUpError,    setRoundUpError]    = useState<string | null>(null)
+
   const firstName = profile.firstName || user?.firstName || 'A'
   const lastName  = profile.lastName  || ''
   const initial   = (firstName[0] ?? 'A').toUpperCase() + (lastName[0] ?? '').toUpperCase()
@@ -118,6 +127,49 @@ export default function SettingsPage({ user, onLogout, onNavigate }: SettingsPag
     }
     load()
   }, [])
+
+  // ── Smart savings (rotunjire) ────────────────────────────────
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${API}/api/savings/round-up`, { headers: authHeader() })
+        if (!res.ok) {
+          setRoundUpError('Setarea de rotunjire nu a putut fi încărcată.')
+          return
+        }
+        const data = await res.json()
+        setRoundUpEnabled(data.enabled)
+        if (data.multiple) setRoundUpMultiple(data.multiple)
+        setRoundUpReady(true)
+      } catch {
+        setRoundUpError('Eroare de conexiune cu serverul.')
+      }
+    }
+    load()
+  }, [])
+
+  const saveRoundUp = async (enabled: boolean, multiple: number) => {
+    setRoundUpSaving(true)
+    setRoundUpError(null)
+    try {
+      const res = await fetch(`${API}/api/savings/round-up`, {
+        method: 'PUT',
+        headers: authHeader(),
+        body: JSON.stringify({ enabled, multiple }),
+      })
+      if (!res.ok) {
+        setRoundUpError(await res.text() || 'Eroare la salvarea setării.')
+        return
+      }
+      setRoundUpEnabled(enabled)
+      setRoundUpMultiple(multiple)
+    } catch {
+      setRoundUpError('Eroare de conexiune cu serverul.')
+    } finally {
+      setRoundUpSaving(false)
+    }
+  }
 
   // ── Save profile ─────────────────────────────────────────────
 
@@ -464,7 +516,55 @@ export default function SettingsPage({ user, onLogout, onNavigate }: SettingsPag
             </button>
           </div>
 
-          {/* ── 3. Preferințe ── */}
+          {/* ── 3. Smart savings ── */}
+          <div className="bg-[#0a1628] border border-[#1e3a5f] rounded-2xl p-6">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-base font-semibold text-slate-100">Smart savings</h2>
+                <p className="text-xs text-slate-500 mt-1">
+                  La fiecare transfer către altcineva, diferența până la următorul multiplu
+                  ales merge în contul tău de economii.
+                </p>
+              </div>
+              <Toggle
+                checked={roundUpEnabled}
+                onChange={v => saveRoundUp(v, roundUpMultiple)}
+                disabled={!roundUpReady || roundUpSaving}
+              />
+            </div>
+
+            {roundUpEnabled && (
+              <div className="mt-5">
+                <p className={labelClass}>Rotunjește la multiplu de</p>
+                <div className="flex gap-3">
+                  {ROUND_UP_MULTIPLES.map(m => (
+                    <button
+                      key={m}
+                      type="button"
+                      aria-pressed={roundUpMultiple === m}
+                      disabled={roundUpSaving}
+                      onClick={() => { if (m !== roundUpMultiple) saveRoundUp(true, m) }}
+                      className={`flex-1 py-2.5 rounded-xl border text-sm font-semibold transition-colors disabled:cursor-not-allowed ${
+                        roundUpMultiple === m
+                          ? 'bg-blue-500/15 border-blue-500 text-blue-400'
+                          : 'border-[#1e3a5f] text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {m} {m === 1 ? 'leu' : 'lei'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {roundUpError && (
+              <div className="mt-4 px-4 py-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-sm">
+                {roundUpError}
+              </div>
+            )}
+          </div>
+
+          {/* ── 4. Preferințe ── */}
           <div className="bg-[#0a1628] border border-[#1e3a5f] rounded-2xl p-6">
             <h2 className="text-base font-semibold text-slate-100 mb-5">Preferințe</h2>
 

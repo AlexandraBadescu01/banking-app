@@ -36,6 +36,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/users/login").permitAll()
                 .requestMatchers("/api/users/register").permitAll()
                 .requestMatchers("/api/users/verify-2fa").permitAll()
+                .requestMatchers("/api/users/resend-2fa").permitAll()
                 .requestMatchers("/api/users/profile").authenticated()
                 .requestMatchers("/api/users/change-password").authenticated()
                 .requestMatchers("/api/accounts/**").authenticated()

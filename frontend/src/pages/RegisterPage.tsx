@@ -7,22 +7,18 @@ function RegisterPage({ onGoToLogin }: { onGoToLogin: () => void }) {
   const [password, setPassword] = useState('')
 
   const handleRegister = async () => {
-    console.log('Se apasă register...')
     try {
       const response = await fetch('http://localhost:8080/api/users/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ firstName, lastName, email, password })
       })
-      const data = await response.json()
-      console.log('Response:', data)
       if (response.ok) {
         alert('Cont creat cu succes! Te poți autentifica.')
       } else {
-        alert(data)
+        alert(await response.text())
       }
     } catch (error) {
-      console.log('Eroare:', error)
       alert('Eroare de conexiune!')
     }
   }

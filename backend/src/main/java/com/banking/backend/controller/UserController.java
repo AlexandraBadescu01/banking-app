@@ -8,7 +8,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -25,20 +24,6 @@ public class UserController {
         this.userRepository = userRepository;
         this.userService = userService;
         this.jwtService = jwtService;
-    }
-
-    // Returneaza toti userii
-    @GetMapping
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
-    }
-
-    // Returneaza un user dupa id
-    @GetMapping("/{id}")
-    public ResponseEntity<User> getUserById(@PathVariable Long id) {
-        return userRepository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
     }
 
     // Inregistrare
@@ -62,15 +47,25 @@ public class UserController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
         try {
-            User user = userService.loginUser(
+            User user = userService.login(
                 body.get("email"),
                 body.get("password")
             );
-            userService.sendTwoFactorCode(user.getEmail());
             return ResponseEntity.ok(Map.of(
                 "message", "Cod de verificare trimis pe email!",
                 "email", user.getEmail()
             ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Retrimite codul 2FA, doar daca parola a fost deja verificata si codul e inca activ
+    @PostMapping("/resend-2fa")
+    public ResponseEntity<?> resend2FA(@RequestBody Map<String, String> body) {
+        try {
+            userService.resendTwoFactorCode(body.get("email"));
+            return ResponseEntity.ok(Map.of("message", "Cod de verificare retrimis pe email!"));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -86,7 +81,9 @@ public class UserController {
             boolean valid = userService.verifyTwoFactorCode(email, code);
 
             if (!valid) {
-                return ResponseEntity.badRequest().body("Cod invalid sau expirat!");
+                return ResponseEntity.badRequest().body(
+                    "Cod invalid sau expirat! Dupa " + UserService.MAX_TWO_FACTOR_ATTEMPTS
+                    + " incercari gresite trebuie sa va autentificati din nou.");
             }
 
             User user = userRepository.findByEmail(email)
