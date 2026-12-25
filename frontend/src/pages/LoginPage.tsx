@@ -8,7 +8,6 @@ function LoginPage({ onGoToRegister, onLoginSuccess }: {
   const [password, setPassword] = useState('')
 
 const handleLogin = async () => {
-    console.log('Se apasă login...')
     try {
       const response = await fetch('http://localhost:8080/api/users/login', {
         method: 'POST',
@@ -16,19 +15,13 @@ const handleLogin = async () => {
         body: JSON.stringify({ email, password })
       })
       
-      console.log('Response status:', response.status)
-      console.log('Response ok:', response.ok)
-      
-      const data = await response.json()
-      console.log('Data:', data)
-      
-      if (data.email) {
+      if (response.ok) {
+        const data = await response.json()
         onLoginSuccess(data.email)
       } else {
-        alert('Eroare: ' + JSON.stringify(data))
+        alert(await response.text())
       }
     } catch (error) {
-      console.log('Eroare:', error)
       alert('Eroare de conexiune!')
     }
   }

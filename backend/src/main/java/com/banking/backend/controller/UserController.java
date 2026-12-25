@@ -47,15 +47,25 @@ public class UserController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
         try {
-            User user = userService.loginUser(
+            User user = userService.login(
                 body.get("email"),
                 body.get("password")
             );
-            userService.sendTwoFactorCode(user.getEmail());
             return ResponseEntity.ok(Map.of(
                 "message", "Cod de verificare trimis pe email!",
                 "email", user.getEmail()
             ));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
+    // Retrimite codul 2FA, doar daca parola a fost deja verificata si codul e inca activ
+    @PostMapping("/resend-2fa")
+    public ResponseEntity<?> resend2FA(@RequestBody Map<String, String> body) {
+        try {
+            userService.resendTwoFactorCode(body.get("email"));
+            return ResponseEntity.ok(Map.of("message", "Cod de verificare retrimis pe email!"));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }

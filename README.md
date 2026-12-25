@@ -38,6 +38,12 @@ cd backend
 ./mvnw test
 ```
 
+## Limite la autentificare
+
+- Codul 2FA e valabil 5 minute, merge o singura data si se anuleaza dupa 5 incercari gresite.
+- Se trimite cel mult un cod pe minut, cu cel mult 3 retrimiteri per autentificare (`POST /api/users/resend-2fa`).
+- Dupa 10 parole sau coduri gresite, autentificarea in cont se blocheaza 15 minute.
+
 ## Smart savings (rotunjire)
 
 Din Setari, utilizatorul poate activa rotunjirea la multiplu de 1, 5 sau 10 lei. La un transfer

@@ -3,6 +3,28 @@ import { useState } from 'react'
 function TwoFactorPage({ email, onSuccess, onBack }: { email: string, onSuccess: (token: string, user: any) => void, onBack: () => void }) {
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
+  const [resending, setResending] = useState(false)
+
+  const handleResend = async () => {
+    setResending(true)
+    try {
+      const response = await fetch('http://localhost:8080/api/users/resend-2fa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      })
+      if (response.ok) {
+        setCode('')
+        alert('Ți-am trimis un cod nou pe email!')
+      } else {
+        alert(await response.text())
+      }
+    } catch (error) {
+      alert('Eroare de conexiune!')
+    } finally {
+      setResending(false)
+    }
+  }
 
   const handleVerify = async () => {
     setLoading(true)
@@ -62,11 +84,13 @@ function TwoFactorPage({ email, onSuccess, onBack }: { email: string, onSuccess:
 
             <p className="text-gray-400 text-center text-sm mt-2">
               Nu ai primit codul?{' '}
-              <span
-                onClick={() => alert('Cod retrimis!')}
-                className="text-blue-400 cursor-pointer hover:underline">
-                Retrimite
-              </span>
+              <button
+                type="button"
+                onClick={handleResend}
+                disabled={resending}
+                className="text-blue-400 hover:underline disabled:opacity-50">
+                {resending ? 'Se trimite...' : 'Retrimite'}
+              </button>
             </p>
             <p className="text-center text-sm">
               <span onClick={onBack} className="text-blue-400 cursor-pointer hover:underline">

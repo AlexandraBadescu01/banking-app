@@ -46,6 +46,14 @@ public class User {
     // Incercari gresite pentru codul curent; null = 0 (coloana noua, nullable pentru userii existenti)
     @JsonIgnore
     private Integer twoFactorFailedAttempts;
+    @JsonIgnore
+    private Integer twoFactorResends;
+
+    // Parole si coduri gresite de la ultima autentificare completa; null = 0
+    @JsonIgnore
+    private Integer failedLoginAttempts;
+    @JsonIgnore
+    private LocalDateTime loginLockedUntil;
 
     // Smart savings: multiplul de rotunjire (1, 5 sau 10 lei); null = dezactivat.
     // Coloana ramane nullable ca ddl-auto=update sa o poata adauga peste userii existenti.
@@ -93,6 +101,15 @@ public class User {
 
     public Integer getTwoFactorFailedAttempts() { return twoFactorFailedAttempts; }
     public void setTwoFactorFailedAttempts(Integer attempts) { this.twoFactorFailedAttempts = attempts; }
+
+    public Integer getTwoFactorResends() { return twoFactorResends; }
+    public void setTwoFactorResends(Integer twoFactorResends) { this.twoFactorResends = twoFactorResends; }
+
+    public Integer getFailedLoginAttempts() { return failedLoginAttempts; }
+    public void setFailedLoginAttempts(Integer attempts) { this.failedLoginAttempts = attempts; }
+
+    public LocalDateTime getLoginLockedUntil() { return loginLockedUntil; }
+    public void setLoginLockedUntil(LocalDateTime loginLockedUntil) { this.loginLockedUntil = loginLockedUntil; }
 
     public Integer getRoundUpMultiple() { return roundUpMultiple; }
     public void setRoundUpMultiple(Integer roundUpMultiple) { this.roundUpMultiple = roundUpMultiple; }
