@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-function TwoFactorPage({ email, onSuccess }: { email: string, onSuccess: (token: string, user: any) => void }) {
+function TwoFactorPage({ email, onSuccess, onBack }: { email: string, onSuccess: (token: string, user: any) => void, onBack: () => void }) {
   const [code, setCode] = useState('')
   const [loading, setLoading] = useState(false)
 
@@ -12,12 +12,12 @@ function TwoFactorPage({ email, onSuccess }: { email: string, onSuccess: (token:
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, code })
       })
-      const data = await response.json()
       if (response.ok) {
+        const data = await response.json()
         localStorage.setItem('token', data.token)
         onSuccess(data.token, data.user)
       } else {
-        alert(data)
+        alert(await response.text())
       }
     } catch (error) {
       alert('Eroare de conexiune!')
@@ -66,6 +66,11 @@ function TwoFactorPage({ email, onSuccess }: { email: string, onSuccess: (token:
                 onClick={() => alert('Cod retrimis!')}
                 className="text-blue-400 cursor-pointer hover:underline">
                 Retrimite
+              </span>
+            </p>
+            <p className="text-center text-sm">
+              <span onClick={onBack} className="text-blue-400 cursor-pointer hover:underline">
+                Înapoi la autentificare
               </span>
             </p>
           </div>

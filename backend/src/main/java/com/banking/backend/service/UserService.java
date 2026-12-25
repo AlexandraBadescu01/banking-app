@@ -4,12 +4,15 @@ import com.banking.backend.model.User;
 import com.banking.backend.repository.UserRepository;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.Random;
 
 @Service
 public class UserService {
+
+    public static final int MAX_TWO_FACTOR_ATTEMPTS = 5;
 
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
@@ -63,6 +66,7 @@ public class UserService {
 
         user.setTwoFactorCode(code);
         user.setTwoFactorExpiry(LocalDateTime.now().plusMinutes(5));
+        user.setTwoFactorFailedAttempts(0);
         userRepository.save(user);
 
         try {
@@ -73,8 +77,10 @@ public class UserService {
         }
     }
 
+    /** Codul e de unica folosinta si se anuleaza dupa prea multe incercari gresite. */
+    @Transactional
     public boolean verifyTwoFactorCode(String email, String code) {
-        User user = userRepository.findByEmail(email)
+        User user = userRepository.findByEmailForUpdate(email)
                 .orElseThrow(() -> new RuntimeException("Userul nu a fost gasit!"));
 
         if (user.getTwoFactorCode() == null || user.getTwoFactorExpiry() == null) {
@@ -85,7 +91,24 @@ public class UserService {
             return false;
         }
 
-        return user.getTwoFactorCode().equals(code);
+        if (user.getTwoFactorCode().equals(code)) {
+            clearTwoFactorCode(user);
+            return true;
+        }
+
+        int failed = user.getTwoFactorFailedAttempts() == null ? 1 : user.getTwoFactorFailedAttempts() + 1;
+        if (failed >= MAX_TWO_FACTOR_ATTEMPTS) {
+            clearTwoFactorCode(user);
+        } else {
+            user.setTwoFactorFailedAttempts(failed);
+        }
+        return false;
+    }
+
+    private void clearTwoFactorCode(User user) {
+        user.setTwoFactorCode(null);
+        user.setTwoFactorExpiry(null);
+        user.setTwoFactorFailedAttempts(null);
     }
 
     public User getUserByEmail(String email) {

@@ -71,7 +71,9 @@ public class UserController {
             boolean valid = userService.verifyTwoFactorCode(email, code);
 
             if (!valid) {
-                return ResponseEntity.badRequest().body("Cod invalid sau expirat!");
+                return ResponseEntity.badRequest().body(
+                    "Cod invalid sau expirat! Dupa " + UserService.MAX_TWO_FACTOR_ATTEMPTS
+                    + " incercari gresite trebuie sa va autentificati din nou.");
             }
 
             User user = userRepository.findByEmail(email)

@@ -1,6 +1,6 @@
 package com.banking.backend.model;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonIncludeProperties;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -17,12 +17,13 @@ public class Transaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @JsonIgnoreProperties({"user", "hibernateLazyInitializer"})
+    // Unul dintre conturi poate fi al altui user: trimitem doar datele de identificare, fara sold
+    @JsonIncludeProperties({"id", "type", "iban", "currency"})
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "from_account_id")
     private Account fromAccount;
 
-    @JsonIgnoreProperties({"user", "hibernateLazyInitializer"})
+    @JsonIncludeProperties({"id", "type", "iban", "currency"})
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "to_account_id")
     private Account toAccount;

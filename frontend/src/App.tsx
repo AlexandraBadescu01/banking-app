@@ -50,7 +50,7 @@ function App() {
   const commonProps = { user: user ?? undefined, onLogout: handleLogout, onNavigate: handleNavigate }
 
   if (page === 'register')  return <RegisterPage onGoToLogin={() => setPage('login')} />
-  if (page === '2fa')       return <TwoFactorPage email={email} onSuccess={handle2FASuccess} />
+  if (page === '2fa')       return <TwoFactorPage email={email} onSuccess={handle2FASuccess} onBack={() => setPage('login')} />
   if (page === 'deposits')      return <DepositsPage      {...commonProps} />
   if (page === 'accounts')      return <AccountsPage      {...commonProps} />
   if (page === 'transactions')  return <TransactionsPage  {...commonProps} />

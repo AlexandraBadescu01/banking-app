@@ -2,8 +2,11 @@ package com.banking.backend.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import java.time.LocalDateTime;
 
+// Se scriu doar coloanele modificate, ca o salvare de profil sa nu suprascrie starea 2FA
+@DynamicUpdate
 @Entity
 @Table(name = "users")
 public class User {
@@ -40,6 +43,9 @@ public class User {
     private String twoFactorCode;
     @JsonIgnore
     private LocalDateTime twoFactorExpiry;
+    // Incercari gresite pentru codul curent; null = 0 (coloana noua, nullable pentru userii existenti)
+    @JsonIgnore
+    private Integer twoFactorFailedAttempts;
 
     // Smart savings: multiplul de rotunjire (1, 5 sau 10 lei); null = dezactivat.
     // Coloana ramane nullable ca ddl-auto=update sa o poata adauga peste userii existenti.
@@ -84,6 +90,9 @@ public class User {
 
     public LocalDateTime getTwoFactorExpiry() { return twoFactorExpiry; }
     public void setTwoFactorExpiry(LocalDateTime twoFactorExpiry) { this.twoFactorExpiry = twoFactorExpiry; }
+
+    public Integer getTwoFactorFailedAttempts() { return twoFactorFailedAttempts; }
+    public void setTwoFactorFailedAttempts(Integer attempts) { this.twoFactorFailedAttempts = attempts; }
 
     public Integer getRoundUpMultiple() { return roundUpMultiple; }
     public void setRoundUpMultiple(Integer roundUpMultiple) { this.roundUpMultiple = roundUpMultiple; }

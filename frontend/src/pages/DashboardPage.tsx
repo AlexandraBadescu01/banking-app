@@ -22,8 +22,8 @@ interface Account {
 
 interface Transaction {
   id: number
-  fromAccount: Account | null
-  toAccount: Account | null
+  fromAccount: Pick<Account, 'id' | 'type' | 'iban'> | null
+  toAccount: Pick<Account, 'id' | 'type' | 'iban'> | null
   amount: number
   type: 'TRANSFER' | 'DEPOSIT' | 'WITHDRAWAL'
   description: string | null
